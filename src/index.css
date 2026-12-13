@@ -1,0 +1,100 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --border: light-dark(#ccc, #444);
+  --accent: light-dark(#157a3c, #4cc47a);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  min-height: 100svh;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button[aria-pressed='true'],
+.primary {
+  background: CanvasText;
+  color: Canvas;
+}
+
+.strings {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.strings legend {
+  margin-bottom: 0.5rem;
+}
+
+.strings button {
+  flex: 1;
+  padding-inline: 0;
+}
+
+.card {
+  height: 16rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+}
+
+.card.solved {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.card h1 {
+  margin: 0;
+  font-size: 4.5rem;
+  white-space: nowrap;
+}
+
+.card p {
+  min-height: 1.5em;
+  margin: 0.5rem 0 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.row span {
+  margin-left: auto;
+}
+
+.error {
+  margin: 0;
+}
