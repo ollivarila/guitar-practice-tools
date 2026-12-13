@@ -98,3 +98,37 @@ button[aria-pressed='true'],
 .error {
   margin: 0;
 }
+
+.fretboard {
+  width: 100%;
+}
+
+.fretboard line {
+  stroke: var(--border);
+}
+
+.fretboard .nut {
+  stroke: CanvasText;
+  stroke-width: 4;
+}
+
+.fretboard .active {
+  stroke: CanvasText;
+  stroke-width: 2.5;
+}
+
+.fretboard text {
+  fill: currentColor;
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+.fretboard .answer {
+  fill: var(--accent);
+}
+
+.fretboard .wrong {
+  fill: Canvas;
+  stroke: CanvasText;
+  stroke-width: 2;
+}

@@ -1,7 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Fretboard } from './Fretboard'
 import { listenForNotes } from './microphone'
 import {
   STRINGS,
+  fretOf,
   fretsFor,
   judge,
   noteLabel,
@@ -71,13 +73,14 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [solved])
 
-  const frets = fretsFor(string, note)
+  const answerFrets = fretsFor(string, note)
+  const answer = answerFrets
     .map((fret) => (fret === 0 ? 'Open' : `Fret ${fret}`))
     .join(' or ')
 
   function feedback() {
-    if (solved) return `Correct! ${frets}`
-    if (revealed) return frets
+    if (solved) return `Correct! ${answer}`
+    if (revealed) return answer
     if (heard !== null) {
       return judge(string, note, heard) === 'wrong-octave'
         ? 'Right note, wrong octave'
@@ -124,6 +127,12 @@ export default function App() {
           </button>
         )}
       </section>
+
+      <Fretboard
+        string={string}
+        answerFrets={solved || revealed ? answerFrets : []}
+        wrongFret={solved || heard === null ? null : fretOf(string, heard)}
+      />
 
       {started && (
         <div className="row">

@@ -9,7 +9,7 @@ export const STRINGS: GuitarString[] = [
   { number: 1, name: 'e', openMidi: 64 },
 ]
 
-const LAST_FRET = 12
+export const LAST_FRET = 12
 
 // Indexed by pitch class: 0 = C ... 11 = B
 const NOTES = [
@@ -42,6 +42,12 @@ export function fretsFor(string: GuitarString, pitchClass: number): number[] {
   return first + 12 <= LAST_FRET ? [first, first + 12] : [first]
 }
 
+/** Fret where the exact pitch is on the string, or null if out of range. */
+export function fretOf(string: GuitarString, midi: number): number | null {
+  const fret = midi - string.openMidi
+  return fret >= 0 && fret <= LAST_FRET ? fret : null
+}
+
 export type Verdict = 'correct' | 'wrong-octave' | 'wrong-note'
 
 export function judge(
@@ -50,9 +56,7 @@ export function judge(
   playedMidi: number,
 ): Verdict {
   if (pitchClassOf(playedMidi) !== target) return 'wrong-note'
-  return fretsFor(string, target).includes(playedMidi - string.openMidi)
-    ? 'correct'
-    : 'wrong-octave'
+  return fretOf(string, playedMidi) === null ? 'wrong-octave' : 'correct'
 }
 
 /** Random pitch class, never the same one twice in a row. */

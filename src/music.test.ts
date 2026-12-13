@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STRINGS, frequencyToMidi, fretsFor, judge, noteLabel, pickNote } from './music'
+import { STRINGS, frequencyToMidi, fretOf, fretsFor, judge, noteLabel, pickNote } from './music'
 
 const [lowE, a] = STRINGS
 const C = 0
@@ -25,6 +25,19 @@ describe('fretsFor', () => {
 
   it('finds the open note also at fret 12', () => {
     expect(fretsFor(lowE, E)).toEqual([0, 12])
+  })
+})
+
+describe('fretOf', () => {
+  it('locates a pitch on a string', () => {
+    expect(fretOf(lowE, 40)).toBe(0)
+    expect(fretOf(a, 48)).toBe(3)
+    expect(fretOf(lowE, 52)).toBe(12)
+  })
+
+  it('is null outside frets 0-12', () => {
+    expect(fretOf(a, 44)).toBeNull()
+    expect(fretOf(lowE, 53)).toBeNull()
   })
 })
 
