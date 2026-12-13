@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Fretboard } from './Fretboard'
 import { listenForNotes } from './microphone'
 import {
@@ -7,76 +7,114 @@ import {
   fretsFor,
   judge,
   noteLabel,
-  noteSpoken,
   pickNote,
   pitchClassOf,
 } from './music'
+import { bestFor, loadBests, saveBests, withScore } from './scores'
 
-const NEXT_CARD_DELAY_MS = 1200
-// Ignore the mic while the app itself is speaking
-const SPEECH_MUTE_MS = 800
+const ROUND_SECONDS = 60
+const NEXT_CARD_DELAY_MS = { practice: 1200, challenge: 500 }
+
+type Mode = 'practice' | 'challenge'
+type Phase = 'idle' | Mode | 'result'
 
 export default function App() {
   const [string, setString] = useState(STRINGS[0])
   const [accidentals, setAccidentals] = useState(false)
-  const [voice, setVoice] = useState(true)
-  const [started, setStarted] = useState(false)
+  const [phase, setPhase] = useState<Phase>('idle')
   const [micError, setMicError] = useState(false)
 
   const [note, setNote] = useState(() => pickNote(false))
   const [solved, setSolved] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const [heard, setHeard] = useState<number | null>(null)
-  const [score, setScore] = useState(0)
-  const mutedUntil = useRef(0)
 
-  function nextCard(withAccidentals = accidentals) {
-    const next = pickNote(withAccidentals, note)
-    setNote(next)
+  // Streak in practice, points in a challenge
+  const [score, setScore] = useState(0)
+  const [clockRunning, setClockRunning] = useState(false)
+  const [secondsLeft, setSecondsLeft] = useState(ROUND_SECONDS)
+  const [bests, setBests] = useState(() => loadBests(localStorage))
+  const [newBest, setNewBest] = useState(false)
+
+  const playing = phase === 'practice' || phase === 'challenge'
+  const listening = phase !== 'idle'
+
+  function nextCard() {
+    setNote(pickNote(accidentals, note))
     setSolved(false)
     setRevealed(false)
     setHeard(null)
-    if (started) speak(next)
   }
 
-  function speak(pitchClass: number) {
-    if (!voice) return
-    mutedUntil.current = performance.now() + SPEECH_MUTE_MS
-    speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(noteSpoken(pitchClass))
-    utterance.lang = 'en-US'
-    speechSynthesis.speak(utterance)
+  function start(mode: Mode) {
+    if (phase === 'idle') setMicError(false)
+    setPhase(mode)
+    setScore(0)
+    setClockRunning(false)
+    setSecondsLeft(ROUND_SECONDS)
+    nextCard()
+  }
+
+  function stop() {
+    setPhase('idle')
+    setClockRunning(false)
+    setSolved(false)
+    setRevealed(false)
+    setHeard(null)
   }
 
   const onNote = useEffectEvent((midi: number) => {
-    if (solved || performance.now() < mutedUntil.current) return
+    if (!playing || solved) return
     setHeard(midi)
-    if (judge(string, note, midi) === 'correct') {
-      setSolved(true)
-      setScore((s) => s + 1)
-    }
+    if (judge(string, note, midi) !== 'correct') return
+    setSolved(true)
+    if (!revealed) setScore((s) => s + 1)
+    if (phase === 'challenge') setClockRunning(true)
   })
 
   const onSolvedTimeout = useEffectEvent(() => nextCard())
 
+  const onTimeUp = useEffectEvent(() => {
+    const updated = withScore(bests, string, accidentals, score)
+    setNewBest(score > bestFor(bests, string, accidentals))
+    setBests(updated)
+    saveBests(localStorage, updated)
+    stop()
+    setPhase('result')
+  })
+
   useEffect(() => {
-    if (!started) return
+    if (!listening) return
     return listenForNotes(
       (midi) => onNote(midi),
       () => setMicError(true),
     )
-  }, [started])
+  }, [listening])
 
+  const nextCardDelay =
+    NEXT_CARD_DELAY_MS[phase === 'challenge' ? 'challenge' : 'practice']
   useEffect(() => {
     if (!solved) return
-    const timer = setTimeout(() => onSolvedTimeout(), NEXT_CARD_DELAY_MS)
+    const timer = setTimeout(() => onSolvedTimeout(), nextCardDelay)
     return () => clearTimeout(timer)
-  }, [solved])
+  }, [solved, nextCardDelay])
+
+  useEffect(() => {
+    if (!clockRunning) return
+    const endsAt = performance.now() + ROUND_SECONDS * 1000
+    const timer = setInterval(() => {
+      const left = Math.ceil((endsAt - performance.now()) / 1000)
+      setSecondsLeft(Math.max(0, left))
+      if (left <= 0) onTimeUp()
+    }, 100)
+    return () => clearInterval(timer)
+  }, [clockRunning])
 
   const answerFrets = fretsFor(string, note)
   const answer = answerFrets
     .map((fret) => (fret === 0 ? 'Open' : `Fret ${fret}`))
     .join(' or ')
+  const best = bestFor(bests, string, accidentals)
 
   function feedback() {
     if (solved) return `Correct! ${answer}`
@@ -86,12 +124,15 @@ export default function App() {
         ? 'Right note, wrong octave'
         : `Heard ${noteLabel(pitchClassOf(heard))}`
     }
-    return micError ? '' : 'Listening…'
+    if (micError) return ''
+    return phase === 'challenge' && !clockRunning
+      ? 'Clock starts on your first correct note'
+      : 'Listening…'
   }
 
   return (
     <main>
-      <fieldset className="strings">
+      <fieldset className="strings" disabled={playing}>
         <legend>String</legend>
         {STRINGS.map((s) => (
           <button
@@ -100,8 +141,7 @@ export default function App() {
             aria-label={`String ${s.number}, ${s.name}`}
             onClick={() => {
               setString(s)
-              setScore(0)
-              nextCard()
+              stop()
             }}
           >
             {s.name}
@@ -110,21 +150,34 @@ export default function App() {
       </fieldset>
 
       <section className={solved ? 'card solved' : 'card'}>
-        {started ? (
+        {playing && (
           <>
             <h1>{noteLabel(note)}</h1>
             <p role="status">{feedback()}</p>
           </>
-        ) : (
-          <button
-            className="primary"
-            onClick={() => {
-              setStarted(true)
-              speak(note)
-            }}
-          >
-            Start
-          </button>
+        )}
+        {phase === 'idle' && (
+          <>
+            <div className="row">
+              <button onClick={() => start('practice')}>Practice</button>
+              <button className="primary" onClick={() => start('challenge')}>
+                {ROUND_SECONDS}s challenge
+              </button>
+            </div>
+            <p>{best > 0 ? `Best: ${best}` : 'No best score yet'}</p>
+          </>
+        )}
+        {phase === 'result' && (
+          <>
+            <h1>{score}</h1>
+            <p role="status">{newBest ? 'New best!' : `Best: ${best}`}</p>
+            <div className="row">
+              <button className="primary" onClick={() => start('challenge')}>
+                Try again
+              </button>
+              <button onClick={stop}>Done</button>
+            </div>
+          </>
         )}
       </section>
 
@@ -134,44 +187,55 @@ export default function App() {
         wrongFret={solved || heard === null ? null : fretOf(string, heard)}
       />
 
-      {started && (
+      {playing && (
         <div className="row">
-          <button onClick={() => setRevealed(true)} disabled={solved}>
+          <button
+            disabled={solved || revealed}
+            onClick={() => {
+              setRevealed(true)
+              if (phase === 'practice') setScore(0)
+            }}
+          >
             Show fret
           </button>
-          <button onClick={() => nextCard()}>Skip</button>
-          <span>Correct: {score}</span>
+          {phase === 'practice' && (
+            <button
+              onClick={() => {
+                if (!solved) setScore(0)
+                nextCard()
+              }}
+            >
+              Skip
+            </button>
+          )}
+          <button onClick={stop}>Stop</button>
+          <span>
+            {phase === 'practice'
+              ? `Streak: ${score}`
+              : `${secondsLeft}s · Score: ${score}`}
+          </span>
         </div>
       )}
 
       {micError && (
         <p className="error">
-          Microphone unavailable. Allow access and reload, or practice with Show
-          fret and Skip.
+          Microphone unavailable. Allow access and start again, or use Practice
+          with Show fret and Skip.
         </p>
       )}
 
-      <div className="row">
-        <label>
-          <input
-            type="checkbox"
-            checked={accidentals}
-            onChange={(e) => {
-              setAccidentals(e.target.checked)
-              nextCard(e.target.checked)
-            }}
-          />
-          Sharps / flats
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={voice}
-            onChange={(e) => setVoice(e.target.checked)}
-          />
-          Say note aloud
-        </label>
-      </div>
+      <label>
+        <input
+          type="checkbox"
+          checked={accidentals}
+          disabled={playing}
+          onChange={(e) => {
+            setAccidentals(e.target.checked)
+            stop()
+          }}
+        />
+        Sharps / flats
+      </label>
     </main>
   )
 }

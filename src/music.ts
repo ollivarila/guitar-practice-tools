@@ -13,25 +13,24 @@ export const LAST_FRET = 12
 
 // Indexed by pitch class: 0 = C ... 11 = B
 const NOTES = [
-  { label: 'C', spoken: 'C' },
-  { label: 'C♯ / D♭', spoken: 'C sharp' },
-  { label: 'D', spoken: 'D' },
-  { label: 'D♯ / E♭', spoken: 'D sharp' },
-  { label: 'E', spoken: 'E' },
-  { label: 'F', spoken: 'F' },
-  { label: 'F♯ / G♭', spoken: 'F sharp' },
-  { label: 'G', spoken: 'G' },
-  { label: 'G♯ / A♭', spoken: 'G sharp' },
-  { label: 'A', spoken: 'A' },
-  { label: 'A♯ / B♭', spoken: 'A sharp' },
-  { label: 'B', spoken: 'B' },
+  'C',
+  'C♯ / D♭',
+  'D',
+  'D♯ / E♭',
+  'E',
+  'F',
+  'F♯ / G♭',
+  'G',
+  'G♯ / A♭',
+  'A',
+  'A♯ / B♭',
+  'B',
 ]
 const NATURALS = [0, 2, 4, 5, 7, 9, 11]
 const ALL_NOTES = NOTES.map((_, pitchClass) => pitchClass)
 
 export const pitchClassOf = (midi: number) => midi % 12
-export const noteLabel = (pitchClass: number) => NOTES[pitchClass].label
-export const noteSpoken = (pitchClass: number) => NOTES[pitchClass].spoken
+export const noteLabel = (pitchClass: number) => NOTES[pitchClass]
 
 export const frequencyToMidi = (hz: number) =>
   Math.round(69 + 12 * Math.log2(hz / 440))
